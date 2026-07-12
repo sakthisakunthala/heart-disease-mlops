@@ -1,5 +1,4 @@
 """Model training with experiment tracking via MLflow."""
-import numpy as np
 import joblib
 import mlflow
 import mlflow.sklearn
@@ -11,7 +10,7 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.pipeline import Pipeline
 from sklearn.metrics import (
     accuracy_score, precision_score, recall_score,
-    roc_auc_score, classification_report
+    roc_auc_score
 )
 from .data_processing import load_data, get_feature_target
 
