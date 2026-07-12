@@ -1,14 +1,13 @@
 # Heart Disease Prediction - MLOps Pipeline
 
-## Overview
 End-to-end ML pipeline for predicting heart disease risk using the UCI Heart Disease dataset, deployed as a containerized, monitored REST API.
 
-## Architecture Diagram
+## Architecture
 
 ```
 ┌─────────────┐    ┌──────────────┐    ┌─────────────┐    ┌──────────────┐
 │  Raw Data   │───▶│ Preprocessing│───▶│  Training   │───▶│ Model Store  │
-│ (UCI CSV)   │    │  & EDA       │    │  + MLflow   │    │ (pickle/MLflow)│
+│ (UCI CSV)   │    │  & EDA       │    │  + MLflow   │    │  (pickle)    │
 └─────────────┘    └──────────────┘    └─────────────┘    └──────┬───────┘
                                                                   │
 ┌─────────────┐    ┌──────────────┐    ┌─────────────┐           │
@@ -18,112 +17,81 @@ End-to-end ML pipeline for predicting heart disease risk using the UCI Heart Dis
                                               │
                                     ┌─────────▼─────────┐
                                     │   Docker / K8s    │
-                                    │   Deployment      │
                                     └───────────────────┘
 ```
 
-## Setup & Installation
+## Project Structure
+
+```
+heart-disease-mlops/
+├── .github/workflows/ci.yml       # CI/CD pipeline (lint, test, train, build)
+├── src/heart_disease_model/
+│   ├── data_processing.py         # Data loading, cleaning & EDA
+│   ├── train.py                   # Model training + MLflow tracking
+│   └── app.py                     # FastAPI serving + Prometheus metrics
+├── tests/test_pipeline.py         # Unit tests (pytest)
+├── data/raw/                      # UCI Heart Disease dataset files
+├── models/                        # Saved model artifacts
+├── notebooks/                     # EDA plots & evaluation charts
+├── scripts/
+│   ├── download_data.py           # Dataset download script
+│   └── generate_plots.py         # Generate evaluation plots
+├── k8s/deployment.yaml            # Kubernetes manifests
+├── monitoring/prometheus.yml      # Prometheus scrape config
+├── screenshots/                   # CI/CD & deployment screenshots
+├── docs/                          # Documentation & checklists
+├── Dockerfile                     # Container definition
+├── docker-compose.yml             # Full stack (API + Prometheus + Grafana)
+├── requirements.txt               # Python dependencies (pinned)
+├── sample_input.json              # Sample API request
+└── README.md
+```
+
+## Quick Start
 
 ```bash
-# Clone repository
-git clone <repo-url>
-cd heart+disease
-
-# Create virtual environment
+# 1. Clone & setup
+git clone https://github.com/sakthisakunthala/heart-disease-mlops.git
+cd heart-disease-mlops
 python -m venv venv
-venv\Scripts\activate  # Windows
-# source venv/bin/activate  # Linux/Mac
-
-# Install dependencies
+venv\Scripts\activate          # Windows
 pip install -r requirements.txt
-```
 
-## 1. Data Acquisition & EDA
-
-```bash
+# 2. Run EDA
 python -m src.heart_disease_model.data_processing
-```
 
-- Dataset: 303 samples, 13 features, binary target (heart disease presence)
-- Missing values handled by dropping rows with `?` markers
-- Target binarized: 0 = no disease, 1-4 → 1 = disease present
-- EDA outputs saved to `notebooks/` (histograms, correlation heatmap, class distribution)
-
-## 2. Model Development
-
-```bash
+# 3. Train models
 python -m src.heart_disease_model.train
+
+# 4. Run tests
+pytest tests/ -v
+
+# 5. Start API
+uvicorn src.heart_disease_model.app:app --host 0.0.0.0 --port 8000
+
+# 6. Test prediction
+curl -X POST http://localhost:8000/predict -H "Content-Type: application/json" -d @sample_input.json
 ```
 
-**Models trained:**
+## Dataset
+
+- **Source:** UCI Machine Learning Repository - Heart Disease
+- **Samples:** 303 (297 after cleaning)
+- **Features:** 13 (age, sex, chest pain type, blood pressure, cholesterol, etc.)
+- **Target:** Binary (0 = no disease, 1 = disease present)
+- Missing values (`?`) handled by dropping rows
+- Target binarized: values 1-4 mapped to 1
+
+## Model Results
+
 | Model | Accuracy | Precision | Recall | ROC-AUC |
 |-------|----------|-----------|--------|---------|
-| Logistic Regression | ~85% | ~84% | ~88% | ~91% |
-| Random Forest | ~83% | ~82% | ~86% | ~89% |
+| Logistic Regression | 83.3% | 84.6% | 78.6% | **94.9%** |
+| Random Forest | 83.3% | 87.5% | 75.0% | 94.4% |
 
-- StandardScaler applied to all features
-- 5-fold cross-validation for robust evaluation
-- Best model auto-selected by ROC-AUC and saved to `models/best_model.pkl`
-
-## 3. Experiment Tracking (MLflow)
-
-```bash
-mlflow ui  # View at http://localhost:5000
-```
-
-All runs log: hyperparameters, metrics (accuracy, precision, recall, ROC-AUC), CV scores, and model artifacts.
-
-## 4. Model Packaging & Reproducibility
-
-- Model saved as sklearn Pipeline (StandardScaler + Classifier) via joblib
-- Full preprocessing embedded in pipeline ensures reproducibility
-- `requirements.txt` pins all dependency versions
-
-## 5. CI/CD Pipeline
-
-GitHub Actions workflow (`.github/workflows/ci.yml`):
-1. **Lint** - flake8 code quality check
-2. **Test** - pytest unit tests for data processing and model
-3. **Train** - Model training with artifact upload
-4. **Build** - Docker image build
-
-## 6. Containerization
-
-```bash
-# Build
-docker build -t heart-disease-api:latest .
-
-# Run
-docker run -p 8000:8000 heart-disease-api:latest
-
-# Test
-curl -X POST http://localhost:8000/predict \
-  -H "Content-Type: application/json" \
-  -d '{"age":63,"sex":1,"cp":1,"trestbps":145,"chol":233,"fbs":1,"restecg":2,"thalach":150,"exang":0,"oldpeak":2.3,"slope":3,"ca":0,"thal":6}'
-```
-
-## 7. Kubernetes Deployment
-
-```bash
-# Apply manifests (Minikube/Docker Desktop)
-kubectl apply -f k8s/deployment.yaml
-
-# Verify
-kubectl get pods
-kubectl get svc heart-disease-api-service
-```
-
-Exposes LoadBalancer service on port 80 → container port 8000.
-
-## 8. Monitoring
-
-```bash
-docker-compose up
-```
-
-- **Prometheus** (port 9090): Scrapes `/metrics` endpoint
-- **Grafana** (port 3000): Dashboards for request count, latency, positive prediction rate
-- **Application logging**: All predictions logged with timestamp, result, confidence, latency
+- StandardScaler + Classifier in sklearn Pipeline
+- 5-fold cross-validation
+- Best model selected by ROC-AUC → saved to `models/best_model.pkl`
 
 ## API Endpoints
 
@@ -132,76 +100,63 @@ docker-compose up
 | `/health` | GET | Health check |
 | `/predict` | POST | Predict heart disease risk |
 | `/metrics` | GET | Prometheus metrics |
+| `/docs` | GET | Swagger UI |
 
-## Sample Request/Response
-
-**Request:**
+**Sample Response:**
 ```json
-{
-  "age": 63, "sex": 1, "cp": 1, "trestbps": 145,
-  "chol": 233, "fbs": 1, "restecg": 2, "thalach": 150,
-  "exang": 0, "oldpeak": 2.3, "slope": 3, "ca": 0, "thal": 6
-}
+{"prediction": 0, "confidence": 0.597, "risk_label": "Low Risk"}
 ```
 
-**Response:**
-```json
-{
-  "prediction": 0,
-  "confidence": 0.87,
-  "risk_label": "Low Risk"
-}
+## MLflow Experiment Tracking
+
+```bash
+mlflow ui
+# Open http://localhost:5000
 ```
 
-## CI/CD Pipeline Screenshots
+Logs: hyperparameters, metrics, CV scores, model artifacts for all runs.
 
-### GitHub Actions Workflow
-![CI/CD Pipeline](screenshots/ci_pipeline.png)
-*Lint, test, train, and Docker build steps passing successfully.*
+## Docker
 
-### Model Artifact Upload
-![Artifact Upload](screenshots/artifact_upload.png)
-*Trained model artifact uploaded after successful pipeline run.*
+```bash
+docker build -t heart-disease-api:latest .
+docker run -p 8000:8000 heart-disease-api:latest
+```
 
-## Deployment Screenshots
+## Full Stack (API + Monitoring)
 
-### Docker Container Running
-![Docker Run](screenshots/docker_run.png)
-*API container running locally on port 8000.*
+```bash
+docker-compose up --build
+```
 
-### Kubernetes Pods
-![K8s Pods](screenshots/k8s_pods.png)
-*Two replicas running in Kubernetes cluster.*
+- API: http://localhost:8000
+- Prometheus: http://localhost:9090
+- Grafana: http://localhost:3000 (admin/admin)
 
-### Kubernetes Service
-![K8s Service](screenshots/k8s_service.png)
-*LoadBalancer service exposing the API on port 80.*
+## Kubernetes
 
-### API Prediction Test
-![API Test](screenshots/api_test.png)
-*Successful prediction response from deployed endpoint.*
+```bash
+kubectl apply -f k8s/deployment.yaml
+kubectl get pods
+kubectl get svc heart-disease-api-service
+```
+
+2 replicas with health checks, exposed via LoadBalancer on port 80.
+
+## CI/CD Pipeline
+
+GitHub Actions (`.github/workflows/ci.yml`):
+1. **Lint** → flake8
+2. **Test** → pytest
+3. **Train** → model training + artifact upload
+4. **Build** → Docker image
+
+## Screenshots
+
+| Docker Running | API Prediction | CI/CD Pipeline |
+|:-:|:-:|:-:|
+| ![Docker](screenshots/docker_run.png) | ![API](screenshots/api_test.png) | ![CI](screenshots/ci_pipeline.png) |
 
 ## Repository
 
 **GitHub:** [https://github.com/sakthisakunthala/heart-disease-mlops](https://github.com/sakthisakunthala/heart-disease-mlops)
-
-## Project Structure
-
-```
-heart+disease/
-├── .github/workflows/ci.yml    # CI/CD pipeline
-├── src/heart_disease_model/
-│   ├── data_processing.py      # Data loading & EDA
-│   ├── train.py                # Model training + MLflow
-│   └── app.py                  # FastAPI serving
-├── tests/test_pipeline.py      # Unit tests
-├── k8s/deployment.yaml         # Kubernetes manifests
-├── monitoring/prometheus.yml   # Prometheus config
-├── models/                     # Saved model artifacts
-├── notebooks/                  # EDA visualizations
-├── Dockerfile                  # Container definition
-├── docker-compose.yml          # Full stack (API + monitoring)
-├── requirements.txt            # Python dependencies
-├── screenshots/                # CI/CD & deployment screenshots
-└── README.md                   # This report
-```

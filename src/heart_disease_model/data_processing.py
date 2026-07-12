@@ -9,7 +9,7 @@ COLUMNS = [
     "thalach", "exang", "oldpeak", "slope", "ca", "thal", "target"
 ]
 
-DATA_PATH = Path(__file__).parent.parent.parent / "processed.cleveland.data"
+DATA_PATH = Path(__file__).parent.parent.parent / "data" / "raw" / "processed.cleveland.data"
 
 
 def load_data(path=None):
