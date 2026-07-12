@@ -183,7 +183,7 @@ docker-compose up
 
 ## Repository
 
-**GitHub:** [https://github.com/ssakunthala/heart-disease-mlops](https://github.com/ssakunthala/heart-disease-mlops)
+**GitHub:** [https://github.com/sakthisakunthala/heart-disease-mlops](https://github.com/sakthisakunthala/heart-disease-mlops)
 
 ## Project Structure
 
