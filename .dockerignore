@@ -1,0 +1,10 @@
+__pycache__
+*.pyc
+.git
+.github
+mlruns
+notebooks
+tests
+k8s
+monitoring
+*.md
